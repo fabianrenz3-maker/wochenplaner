@@ -311,7 +311,49 @@
         document.getElementById("tab-" + t).className = t === tab ? "" : "secondary";
       }
     };
+window.closeRecipe = () => {
+        const m = document.getElementById("recipeModal");
+        if (m) m.remove();
+      };
 
+      window.openRecipe = (rawTitle) => {
+        const cleanTitle = String(rawTitle || "").replace(/\s*\(\d+\s*Pers\.\)\s*$/i, "").trim();
+        const match = String(rawTitle || "").match(/\((\d+)\s*Pers\.\)\s*$/i);
+        const factor = match ? Math.max(1, Number(match[1]) || 1) : 1;
+
+        const list = (Array.isArray(state.rec) && state.rec.length ? state.rec : (window.RECIPES || []));
+        const rec = list.find(r => String(r.title || "").trim().toLowerCase() === cleanTitle.toLowerCase());
+        if (!rec) return;
+
+        window.closeRecipe();
+
+        const ings = getRecipeIngredientsByTitle(rec.title);
+        const ingHtml = ings.length
+          ? `<ul style="margin:6px 0 12px 18px;">${ings.map(i => {
+              const amt = i.amount != null ? Math.round(i.amount * factor * 10) / 10 : "";
+              return `<li>${escapeHtml([amt, i.unit, i.name].filter(Boolean).join(" "))}</li>`;
+            }).join("")}</ul>`
+          : "";
+
+        const modal = document.createElement("div");
+        modal.id = "recipeModal";
+        modal.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.65);display:flex;align-items:center;justify-content:center;padding:16px;z-index:9999;";
+        modal.onclick = (e) => { if (e.target === modal) window.closeRecipe(); };
+        modal.innerHTML = `
+          <div class="card" style="max-width:620px;width:100%;max-height:85vh;overflow:auto;background:#162b44;color:#fff;position:relative;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
+              <h2 style="margin:0;">${escapeHtml(rec.title)}</h2>
+              <button class="danger" onclick="closeRecipe()">X</button>
+            </div>
+            <div class="muted" style="margin:6px 0 10px 0;">
+              ${factor > 1 ? `Für ${factor} Personen · ` : ""}${escapeHtml(rec.time || "")} ${rec.macros ? "· " + escapeHtml(rec.macros) : ""}
+            </div>
+            ${ingHtml}
+            <div style="white-space:pre-line;">${escapeHtml(rec.note || "")}</div>
+          </div>
+        `;
+        document.body.appendChild(modal);
+      };
     function getRecipeIngredientsByTitle(title) {
         const list = (Array.isArray(state.rec) && state.rec.length ? state.rec : (window.RECIPES || []));
         const found = list.find(r => String(r.title || "").trim().toLowerCase() === String(title || "").trim().toLowerCase());
@@ -362,14 +404,18 @@
         }
       }
 
-      window.addPlan = (day) => {
+window.addPlan = (day) => {
         const sel = document.getElementById("rec-" + day);
         const srv = document.getElementById("srv-" + day);
         const inp = document.getElementById("in-" + day);
 
-        const chosenRecipe = sel ? sel.value.trim() : "";
+        const typedRecipe = sel ? sel.value.trim() : "";
         const freeText = inp ? inp.value.trim() : "";
         const people = Math.max(1, Number(srv && srv.value ? srv.value : 1) || 1);
+
+        const list = (Array.isArray(state.rec) && state.rec.length ? state.rec : (window.RECIPES || []));
+        const matchedRec = list.find(r => String(r.title || "").trim().toLowerCase() === typedRecipe.toLowerCase());
+        const chosenRecipe = matchedRec ? matchedRec.title : "";
 
         const title = chosenRecipe || freeText;
         if (!title) return;
@@ -383,6 +429,7 @@
           addIngredientsToShop(baseIngredients, people);
         }
 
+        if (sel) sel.value = "";
         if (inp) inp.value = "";
         save();
         render();
@@ -496,29 +543,41 @@
         .replaceAll('"', "&quot;");
     }
 function render() {
-   const recipeOptions = ['<option value="">-- Rezept wählen --</option>']
-          .concat((state.rec || []).map(r => `<option value="${escapeHtml(r.title)}">${escapeHtml(r.title)}</option>`))
+  const recList = Array.isArray(state.rec) ? state.rec : [];
+        const recTitles = new Set(recList.map(r => String(r.title || "").trim().toLowerCase()));
+        const recipeOptions = recList
+          .map(r => `<option value="${escapeHtml(r.title)}"></option>`)
           .join("");
 
-        document.getElementById("view-plan").innerHTML = days.map((d) => `
-          <div class="card" style="margin:0;">
-            <h3 style="margin:0 0 8px 0;">${d}</h3>
-            <div class="row" style="margin-bottom:6px;">
-              <select id="rec-${d}" style="flex:1; min-width:0;">${recipeOptions}</select>
-              <input id="srv-${d}" type="number" min="1" max="20" value="4" title="Anzahl Personen" style="width:64px;" />
-              <button onclick="addPlan('${d}')">+</button>
-            </div>
-            <div class="row">
-              <input id="in-${d}" placeholder="Oder Freitext..." style="flex:1; min-width:0;" onkeydown="if(event.key==='Enter')addPlan('${d}')" />
-            </div>
-            ${(state.plan[d] || []).map((x, i) => `
-              <div class="item">
-                <span>${escapeHtml(x)}</span>
-                <button class="danger" onclick="delPlan('${d}',${i})">X</button>
+        document.getElementById("view-plan").innerHTML = `
+          <datalist id="recipe-datalist">${recipeOptions}</datalist>
+          ${days.map((d) => `
+            <div class="card" style="margin:0;">
+              <h3 style="margin:0 0 8px 0;">${d}</h3>
+              <div class="row" style="margin-bottom:6px;">
+                <input id="rec-${d}" list="recipe-datalist" placeholder="Rezept suchen..." style="flex:1; min-width:0;" />
+                <input id="srv-${d}" type="number" min="1" max="20" value="4" title="Anzahl Personen" style="width:64px;" />
+                <button onclick="addPlan('${d}')">+</button>
               </div>
-            `).join("")}
-          </div>
-        `).join("");
+              <div class="row">
+                <input id="in-${d}" placeholder="Oder Freitext..." style="flex:1; min-width:0;" onkeydown="if(event.key==='Enter')addPlan('${d}')" />
+              </div>
+              ${(state.plan[d] || []).map((x, i) => {
+                const plain = String(x || "").replace(/\s*\(\d+\s*Pers\.\)\s*$/i, "").trim().toLowerCase();
+                const isRecipe = recTitles.has(plain);
+                return `
+                  <div class="item">
+                    <span
+                      style="${isRecipe ? "cursor:pointer;text-decoration:underline;flex:1;" : "flex:1;"}"
+                      ${isRecipe ? `onclick="openRecipe('${escapeHtml(x).replaceAll("'", "&#39;")}')"` : ""}
+                    >${escapeHtml(x)}</span>
+                    <button class="danger" onclick="delPlan('${d}',${i})">X</button>
+                  </div>
+                `;
+              }).join("")}
+            </div>
+          `).join("")}
+        `;
 
       document.getElementById("shoplist").innerHTML = (state.shop || []).map((x, i) => `
         <div class="item">
