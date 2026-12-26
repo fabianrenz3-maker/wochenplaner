@@ -430,16 +430,13 @@
       seen.add(title.toLowerCase());
       added++;
     }
-    document.getElementById("reclist").innerHTML = (state.rec || []).map((x, i) => {
-  const meta = [
-    x.time ? `Zeit: ${escapeHtml(x.time)}` : "",
-    x.kcal != null ? `${escapeHtml(x.kcal)} kcal` : "",
-    x.protein != null ? `${escapeHtml(x.protein)} g Eiweiß` : "",
-    x.macros ? `Makros: ${escapeHtml(x.macros)}` : ""
-  ].filter(Boolean).join(" · ");
-  return `<div class="item" style="align-items:flex-start;"><div style="flex:1; white-space:pre-line;"><b>${escapeHtml(x.title)}</b>${meta ? `<div class="muted" style="margin:3px 0 6px 0;">${meta}</div>` : ""}<div class="muted">${escapeHtml(x.note)}</div></div><button class="danger" onclick="delRec(${i})">X</button></div>`;
-}).join("");
+    save();
+    render();
+    alert(added + " Rezepte übernommen.");
+  } catch (err) {
+    alert("Import-Fehler: " + err.message);
   }
+};
 };
 
     function escapeHtml(s) {
