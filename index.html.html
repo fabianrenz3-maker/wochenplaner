@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Familien-Wochenplaner</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 0; background: #111827; color: #f9fafb; }
+    .wrap { max-width: 960px; margin: 0 auto; padding: 16px; }
+    .card { background: #1f2937; border: 1px solid #374151; border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    input, textarea, button, select { border-radius: 8px; border: 1px solid #4b5563; padding: 8px 10px; font: inherit; }
+    input, textarea, select { background: #111827; color: #f9fafb; }
+    button { background: #2563eb; color: #fff; border: none; cursor: pointer; font-weight: 600; }
+    button.secondary { background: #374151; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+    .muted { color: #9ca3af; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Familien-Wochenplaner</h1>
+    <p class="muted">Offline-Fallback aktiv (LocalStorage) · JSON-Backup integriert · Für Firebase-Auth &amp; Haushalts-Sync die Vollversion aus dem Canvas verwenden.</p>
+    <div class="card">
+      <div class="row">
+        <button onclick="showTab('week')">Wochenplan</button>
+        <button class="secondary" onclick="showTab('shop')">Einkaufsliste</button>
+        <button class="secondary" onclick="showTab('recipes')">Rezepte</button>
+        <button class="secondary" onclick="exportJson()">JSON-Export</button>
+      </div>
+    </div>
+    <div id="view"></div>
+  </div>
+  <script>
+    const KEY = "familien_planer_v1";
+    const days = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
+    let state = JSON.parse(localStorage.getItem(KEY) || "null") || {
+      week: Object.fromEntries(days.map(d => [d, []])),
+      shop: [{ id: 1, text: "Klopapier", done: false }, { id: 2, text: "Duschgel", done: false }],
+      recipes: []
+    };
+    let tab = "week";
+    const save = () => localStorage.setItem(KEY, JSON.stringify(state));
+    const showTab = (t) => { tab = t; render(); };
+    function exportJson() {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: "application/json" }));
+      a.download = "wochenplaner-backup.json";
+      a.click();
+    }
+    function render() {
+      const el = document.getElementById("view");
+      if (tab === "week") {
+        el.innerHTML = `<div class="grid">${days.map(d => `
+          <div class="card">
+            <h3>${d}</h3>
+            ${(state.week[d] || []).map((x, i) => `<div>• ${x} <button class="secondary" onclick="delWeek('${d}',${i})">x</button></div>`).join("")}
+            <div class="row" style="margin-top:8px">
+              <input id="w-${d}" placeholder="Eintrag..." style="flex:1" />
+              <button onclick="addWeek('${d}')">+</button>
+            </div>
+          </div>`).join("")}</div>`;
+      } else if (tab === "shop") {
+        el.innerHTML = `<div class="card"><h3>Einkaufsliste</h3>
+          <div class="row"><input id="s-in" placeholder="z. B. Duschgel, Klopapier..." style="flex:1" /><button onclick="addShop()">Hinzufügen</button></div>
+          <ul style="padding-left:18px">${state.shop.map(i => `<li><label><input type="checkbox" ${i.done ? "checked" : ""} onchange="toggleShop(${i.id})"> ${i.text}</label></li>`).join("")}</ul>
+        </div>`;
+      } else {
+        el.innerHTML = `<div class="card"><h3>Rezepte</h3>
+          <div class="row"><input id="r-title" placeholder="Rezeptname" /><input id="r-ing" placeholder="Zutaten (Komma getrennt)" style="flex:1" /><button onclick="addRecipe()">Speichern</button></div>
+          ${state.recipes.map((r, idx) => `<div class="card" style="margin-top:10px"><strong>${r.title}</strong><div class="muted">${r.ingredients.join(", ")}</div><button class="secondary" style="margin-top:6px" onclick="toShop(${idx})">In Einkaufsliste</button></div>`).join("")}
+        </div>`;
+      }
+    }
+    window.addWeek = d => { const v = document.getElementById("w-"+d).value.trim(); if (!v) return; state.week[d].push(v); save(); render(); };
+    window.delWeek = (d, i) => { state.week[d].splice(i, 1); save(); render(); };
+    window.addShop = () => { const v = document.getElementById("s-in").value.trim(); if (!v) return; state.shop.push({ id: Date.now(), text: v, done: false }); save(); render(); };
+    window.toggleShop = id => { const item = state.shop.find(x => x.id === id); if (item) item.done = !item.done; save(); render(); };
+    window.addRecipe = () => {
+      const title = document.getElementById("r-title").value.trim();
+      const ing = document.getElementById("r-ing").value.split(",").map(s => s.trim()).filter(Boolean);
+      if (!title) return;
+      state.recipes.push({ title, ingredients: ing }); save(); render();
+    };
+    window.toShop = idx => { state.recipes[idx].ingredients.forEach(text => state.shop.push({ id: Date.now() + Math.random(), text, done: false })); save(); showTab("shop"); };
+    render();
+  </script>
+</body>
+</html>
