@@ -312,17 +312,65 @@
       }
     };
 
-    window.addPlan = (day) => {
-      const inp = document.getElementById("in-" + day);
-      const v = inp.value.trim();
-      if (!v) return;
-      state.plan[day] = state.plan[day] || [];
-      state.plan[day].push(v);
-      inp.value = "";
-      save();
-      render();
-    };
+    function getRecipeIngredientsByTitle(title) {
+        const list = (Array.isArray(state.rec) && state.rec.length ? state.rec : (window.RECIPES || []));
+        const found = list.find(r => String(r.title || "").trim().toLowerCase() === String(title || "").trim().toLowerCase());
+        if (!found || !Array.isArray(found.ingredients)) return [];
+        return found.ingredients.map(item => {
+          if (typeof item === "string") {
+            return { name: item.trim(), amount: null, unit: "" };
+          }
+          return {
+            name: String(item.name || "").trim(),
+            amount: typeof item.amount === "number" ? item.amount : (Number(String(item.amount || "").replace(",", ".")) || null),
+            unit: String(item.unit || "").trim()
+          };
+        }).filter(x => x.name);
+      }
 
+      function addIngredientsToShop(ingredients, factor) {
+        state.shop = Array.isArray(state.shop) ? state.shop : [];
+        for (const ing of ingredients) {
+          const scaled = ing.amount != null ? Math.round(ing.amount * factor * 10) / 10 : null;
+          const label = [
+            scaled != null ? scaled : "",
+            ing.unit || "",
+            ing.name
+          ].filter(Boolean).join(" ").trim();
+          if (!label) continue;
+
+          const existing = state.shop.find(s => String(s.text || "").toLowerCase() === label.toLowerCase());
+          if (!existing) {
+            state.shop.push({ text: label, done: false });
+          }
+        }
+      }
+
+      window.addPlan = (day) => {
+        const sel = document.getElementById("rec-" + day);
+        const srv = document.getElementById("srv-" + day);
+        const inp = document.getElementById("in-" + day);
+
+        const chosenRecipe = sel ? sel.value.trim() : "";
+        const freeText = inp ? inp.value.trim() : "";
+        const people = Math.max(1, Number(srv && srv.value ? srv.value : 1) || 1);
+
+        const title = chosenRecipe || freeText;
+        if (!title) return;
+
+        const entryText = chosenRecipe ? `${chosenRecipe} (${people} Pers.)` : title;
+        state.plan[day] = state.plan[day] || [];
+        state.plan[day].push(entryText);
+
+        if (chosenRecipe) {
+          const baseIngredients = getRecipeIngredientsByTitle(chosenRecipe);
+          addIngredientsToShop(baseIngredients, people);
+        }
+
+        if (inp) inp.value = "";
+        save();
+        render();
+      };
     window.delPlan = (day, idx) => {
       state.plan[day].splice(idx, 1);
       save();
@@ -404,13 +452,14 @@
       if (ing.length) parts.push("Zutaten:\n- " + ing.join("\n- "));
       if (r.steps || r.note || r.zubereitung) parts.push("Zubereitung:\n" + (r.steps || r.note || r.zubereitung));
       state.rec.push({
-        title,
-        time: String(r.time || "").trim(),
-        macros,
-        kcal: r.kcal ?? (kcalM ? Number(kcalM[1].replace(",", ".")) : null),
-        protein: r.protein ?? (protM ? Number(protM[1].replace(",", ".")) : null),
-        note: parts.join("\n\n")
-      });
+          title,
+          time: String(r.time || "").trim(),
+          macros,
+          kcal: r.kcal ?? (kcalM ? Number(kcalM[1].replace(",", ".")) : null),
+          protein: r.protein ?? (protM ? Number(protM[1].replace(",", ".")) : null),
+          ingredients: Array.isArray(r.ingredients) ? r.ingredients : [],
+          note: parts.join("\n\n")
+        });
       seen.add(title.toLowerCase());
       added++;
     }
@@ -430,23 +479,30 @@
         .replaceAll(">", "&gt;")
         .replaceAll('"', "&quot;");
     }
+function render() {
+   const recipeOptions = ['<option value="">-- Rezept wählen --</option>']
+          .concat((state.rec || []).map(r => `<option value="${escapeHtml(r.title)}">${escapeHtml(r.title)}</option>`))
+          .join("");
 
-    function render() {
-      document.getElementById("view-plan").innerHTML = days.map((d) => `
-        <div class="card" style="margin:0;">
-          <h3 style="margin:0 0 8px 0;">${d}</h3>
-          <div class="row">
-            <input id="in-${d}" placeholder="Eintrag..." style="flex:1; min-width:0;" onkeydown="if(event.key==='Enter')addPlan('${d}')" />
-            <button onclick="addPlan('${d}')">+</button>
-          </div>
-          ${(state.plan[d] || []).map((x, i) => `
-            <div class="item">
-              <span>${escapeHtml(x)}</span>
-              <button class="danger" onclick="delPlan('${d}',${i})">X</button>
+        document.getElementById("view-plan").innerHTML = days.map((d) => `
+          <div class="card" style="margin:0;">
+            <h3 style="margin:0 0 8px 0;">${d}</h3>
+            <div class="row" style="margin-bottom:6px;">
+              <select id="rec-${d}" style="flex:1; min-width:0;">${recipeOptions}</select>
+              <input id="srv-${d}" type="number" min="1" max="20" value="4" title="Anzahl Personen" style="width:64px;" />
+              <button onclick="addPlan('${d}')">+</button>
             </div>
-          `).join("")}
-        </div>
-      `).join("");
+            <div class="row">
+              <input id="in-${d}" placeholder="Oder Freitext..." style="flex:1; min-width:0;" onkeydown="if(event.key==='Enter')addPlan('${d}')" />
+            </div>
+            ${(state.plan[d] || []).map((x, i) => `
+              <div class="item">
+                <span>${escapeHtml(x)}</span>
+                <button class="danger" onclick="delPlan('${d}',${i})">X</button>
+              </div>
+            `).join("")}
+          </div>
+        `).join("");
 
       document.getElementById("shoplist").innerHTML = (state.shop || []).map((x, i) => `
         <div class="item">
