@@ -315,7 +315,64 @@ window.closeRecipe = () => {
         const m = document.getElementById("recipeModal");
         if (m) m.remove();
       };
+window.closeDayModal = () => {
+        const m = document.getElementById("dayModal");
+        if (m) m.remove();
+      };
 
+      window.openDayModal = (day, activeCat = "Frühstück") => {
+        window.closeDayModal();
+
+        const cats = ["Frühstück", "Mittag", "Abendessen", "Snacks"];
+        const list = (Array.isArray(state.rec) && state.rec.length ? state.rec : (window.RECIPES || []));
+
+        const filtered = list.filter(r => {
+          const cat = String(r.category || r.cat || "").toLowerCase();
+          const note = String(r.note || "").toLowerCase();
+          const target = activeCat.toLowerCase();
+          return cat.includes(target) || note.includes("kategorie: " + target);
+        });
+
+        const modal = document.createElement("div");
+        modal.id = "dayModal";
+        modal.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.65);display:flex;align-items:center;justify-content:center;padding:16px;z-index:9999;";
+        modal.onclick = (e) => { if (e.target === modal) window.closeDayModal(); };
+
+        modal.innerHTML = `
+          <div class="card" style="max-width:620px;width:100%;max-height:85vh;overflow:auto;background:#162b44;color:#fff;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px;">
+              <h2 style="margin:0;">${escapeHtml(day)} – Mahlzeit wählen</h2>
+              <button class="danger" onclick="closeDayModal()">X</button>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
+              ${cats.map(c => `
+                <button class="${c === activeCat ? "" : "secondary"}" onclick="openDayModal('${escapeHtml(day)}', '${c}')">${c}</button>
+              `).join("")}
+            </div>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              ${filtered.length ? filtered.map(r => `
+                <div class="item" style="justify-content:space-between;align-items:center;gap:8px;">
+                  <span style="cursor:pointer;text-decoration:underline;flex:1;" onclick="openRecipe('${escapeHtml(r.title).replaceAll("'", "&#39;")}')">${escapeHtml(r.title)}</span>
+                  <button onclick="addQuickToDay('${escapeHtml(day)}', '${escapeHtml(r.title).replaceAll("'", "&#39;")}')">+</button>
+                </div>
+              `).join("") : `<div class="muted">Keine Rezepte in "${escapeHtml(activeCat)}" gefunden.</div>`}
+            </div>
+          </div>
+        `;
+        document.body.appendChild(modal);
+      };
+
+      window.addQuickToDay = (day, title) => {
+        const srv = document.getElementById("srv-" + day);
+        const people = Math.max(1, Number(srv && srv.value ? srv.value : 4) || 4);
+        state.plan[day] = state.plan[day] || [];
+        state.plan[day].push(`${title} (${people} Pers.)`);
+        const baseIngredients = getRecipeIngredientsByTitle(title);
+        addIngredientsToShop(baseIngredients, people);
+        save();
+        render();
+        window.closeDayModal();
+      };
       window.openRecipe = (rawTitle) => {
         const cleanTitle = String(rawTitle || "").replace(/\s*\(\d+\s*Pers\.\)\s*$/i, "").trim();
         const match = String(rawTitle || "").match(/\((\d+)\s*Pers\.\)\s*$/i);
@@ -553,7 +610,7 @@ function render() {
           <datalist id="recipe-datalist">${recipeOptions}</datalist>
           ${days.map((d) => `
             <div class="card" style="margin:0;">
-              <h3 style="margin:0 0 8px 0;">${d}</h3>
+              <h3 style="margin:0 0 8px 0;cursor:pointer;text-decoration:underline;" onclick="openDayModal('${d}')" title="Nach Kategorie filtern">${d}</h3>
               <div class="row" style="margin-bottom:6px;">
                 <input id="rec-${d}" list="recipe-datalist" placeholder="Rezept suchen..." style="flex:1; min-width:0;" />
                 <input id="srv-${d}" type="number" min="1" max="20" value="4" title="Anzahl Personen" style="width:64px;" />
