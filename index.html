@@ -5,85 +5,264 @@
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>Familien-Wochenplaner</title>
   <style>
-    body { font-family: system-ui, sans-serif; margin: 0; background: #111827; color: #f9fafb; }
+    :root { --bg: #0f172a; --card: #1e293b; --border: #334155; --text: #f8fafc; --muted: #94a3b8; --accent: #2563eb; --ok: #10b981; }
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, sans-serif; margin: 0; background: var(--bg); color: var(--text); }
     .wrap { max-width: 960px; margin: 0 auto; padding: 16px; }
-    .card { background: #1f2937; border: 1px solid #374151; border-radius: 12px; padding: 14px; margin-bottom: 12px; }
-    .row { display: flex; gap: 8px; flex-wrap: wrap; }
-    input, textarea, button, select { border-radius: 8px; border: 1px solid #4b5563; padding: 8px 10px; font: inherit; }
-    input, textarea, select { background: #111827; color: #f9fafb; }
-    button { background: #2563eb; color: #fff; border: none; cursor: pointer; font-weight: 600; }
-    button.secondary { background: #374151; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    input, textarea, button, select { border-radius: 8px; font-size: 0.95rem; }
+    input, textarea, select { background: var(--bg); color: var(--text); border: 1px solid var(--border); padding: 8px 10px; }
+    button { background: var(--accent); color: #fff; border: none; padding: 8px 14px; cursor: pointer; font-weight: 500; }
+    button.secondary { background: #334155; }
+    button.danger { background: #dc2626; padding: 4px 8px; font-size: 0.8rem; }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
-    .muted { color: #9ca3af; font-size: 0.9rem; }
+    .muted { color: var(--muted); font-size: 0.88rem; }
+    .item { display: flex; justify-content: space-between; align-items: center; padding: 6px 8px; background: var(--bg); border-radius: 6px; margin-top: 6px; }
+    .done { text-decoration: line-through; color: var(--muted); }
+    .badge { font-size: 0.78rem; padding: 3px 8px; border-radius: 999px; background: #064e3b; color: #6ee7b7; }
+    .hidden { display: none; }
+    h1, h2, h3 { margin: 0 0 8px; }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <h1>Familien-Wochenplaner</h1>
-    <p class="muted">Offline-Fallback aktiv (LocalStorage) · JSON-Backup integriert · Für Firebase-Auth &amp; Haushalts-Sync die Vollversion aus dem Canvas verwenden.</p>
-    <div class="card">
-      <div class="row">
-        <button onclick="showTab('week')">Wochenplan</button>
-        <button class="secondary" onclick="showTab('shop')">Einkaufsliste</button>
-        <button class="secondary" onclick="showTab('recipes')">Rezepte</button>
-        <button class="secondary" onclick="exportJson()">JSON-Export</button>
+<div class="wrap">
+  <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+    <div>
+      <h1>Familien-Wochenplaner</h1>
+      <div id="syncStatus" class="muted">Offline (nur lokal gespeichert)</div>
+    </div>
+    <button id="authToggleBtn" class="secondary" onclick="toggleAuthBox()">Cloud-Sync</button>
+  </div>
+
+  <!-- Login / Haushalts-Box -->
+  <div id="authBox" class="card hidden">
+    <div id="loggedOutView">
+      <h3>Mit Haushalt verbinden</h3>
+      <p class="muted">Melde dich mit E-Mail & Passwort an. Beide Partner nutzen dieselbe <b>Haushalts-ID</b>.</p>
+      <div class="row" style="margin-top:8px;">
+        <input id="emailInput" type="email" placeholder="E-Mail" style="flex:1; min-width:180px;">
+        <input id="pwInput" type="password" placeholder="Passwort (min. 6 Zeichen)" style="flex:1; min-width:180px;">
+        <input id="hhInput" type="text" placeholder="Haushalts-ID (z.B. renz-familie)" value="renz-familie" style="flex:1; min-width:180px;">
+      </div>
+      <div class="row" style="margin-top:10px;">
+        <button onclick="loginUser()">Anmelden</button>
+        <button class="secondary" onclick="registerUser()">Neu registrieren</button>
+      </div>
+      <div id="authMsg" class="muted" style="margin-top:8px; color:#fca5a5;"></div>
+    </div>
+    <div id="loggedInView" class="hidden">
+      <div class="row" style="justify-content:space-between;">
+        <div>
+          <span class="badge">Live-Sync aktiv</span>
+          <span id="userInfo" class="muted" style="margin-left:8px;"></span>
+        </div>
+        <button class="secondary" onclick="logoutUser()">Abmelden</button>
       </div>
     </div>
-    <div id="view"></div>
   </div>
-  <script>
-    const KEY = "familien_planer_v1";
-    const days = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
-    let state = JSON.parse(localStorage.getItem(KEY) || "null") || {
-      week: Object.fromEntries(days.map(d => [d, []])),
-      shop: [{ id: 1, text: "Klopapier", done: false }, { id: 2, text: "Duschgel", done: false }],
-      recipes: []
-    };
-    let tab = "week";
-    const save = () => localStorage.setItem(KEY, JSON.stringify(state));
-    const showTab = (t) => { tab = t; render(); };
-    function exportJson() {
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: "application/json" }));
-      a.download = "wochenplaner-backup.json";
-      a.click();
-    }
-    function render() {
-      const el = document.getElementById("view");
-      if (tab === "week") {
-        el.innerHTML = `<div class="grid">${days.map(d => `
-          <div class="card">
-            <h3>${d}</h3>
-            ${(state.week[d] || []).map((x, i) => `<div>• ${x} <button class="secondary" onclick="delWeek('${d}',${i})">x</button></div>`).join("")}
-            <div class="row" style="margin-top:8px">
-              <input id="w-${d}" placeholder="Eintrag..." style="flex:1" />
-              <button onclick="addWeek('${d}')">+</button>
-            </div>
-          </div>`).join("")}</div>`;
-      } else if (tab === "shop") {
-        el.innerHTML = `<div class="card"><h3>Einkaufsliste</h3>
-          <div class="row"><input id="s-in" placeholder="z. B. Duschgel, Klopapier..." style="flex:1" /><button onclick="addShop()">Hinzufügen</button></div>
-          <ul style="padding-left:18px">${state.shop.map(i => `<li><label><input type="checkbox" ${i.done ? "checked" : ""} onchange="toggleShop(${i.id})"> ${i.text}</label></li>`).join("")}</ul>
-        </div>`;
-      } else {
-        el.innerHTML = `<div class="card"><h3>Rezepte</h3>
-          <div class="row"><input id="r-title" placeholder="Rezeptname" /><input id="r-ing" placeholder="Zutaten (Komma getrennt)" style="flex:1" /><button onclick="addRecipe()">Speichern</button></div>
-          ${state.recipes.map((r, idx) => `<div class="card" style="margin-top:10px"><strong>${r.title}</strong><div class="muted">${r.ingredients.join(", ")}</div><button class="secondary" style="margin-top:6px" onclick="toShop(${idx})">In Einkaufsliste</button></div>`).join("")}
-        </div>`;
-      }
-    }
-    window.addWeek = d => { const v = document.getElementById("w-"+d).value.trim(); if (!v) return; state.week[d].push(v); save(); render(); };
-    window.delWeek = (d, i) => { state.week[d].splice(i, 1); save(); render(); };
-    window.addShop = () => { const v = document.getElementById("s-in").value.trim(); if (!v) return; state.shop.push({ id: Date.now(), text: v, done: false }); save(); render(); };
-    window.toggleShop = id => { const item = state.shop.find(x => x.id === id); if (item) item.done = !item.done; save(); render(); };
-    window.addRecipe = () => {
-      const title = document.getElementById("r-title").value.trim();
-      const ing = document.getElementById("r-ing").value.split(",").map(s => s.trim()).filter(Boolean);
-      if (!title) return;
-      state.recipes.push({ title, ingredients: ing }); save(); render();
-    };
-    window.toShop = idx => { state.recipes[idx].ingredients.forEach(text => state.shop.push({ id: Date.now() + Math.random(), text, done: false })); save(); showTab("shop"); };
+
+  <!-- Tabs -->
+  <div class="row" style="margin-bottom:14px;">
+    <button id="tab-plan" onclick="showTab('plan')">Wochenplan</button>
+    <button id="tab-shop" class="secondary" onclick="showTab('shop')">Einkaufsliste</button>
+    <button id="tab-rec" class="secondary" onclick="showTab('rec')">Rezepte</button>
+  </div>
+
+  <!-- Wochenplan -->
+  <div id="view-plan" class="grid"></div>
+
+  <!-- Einkaufsliste -->
+  <div id="view-shop" class="card hidden">
+    <div class="row">
+      <input id="shopInput" placeholder="Artikel (z. B. Milch, Eier)..." style="flex:1;" onkeydown="if(event.key==='Enter')addShop()">
+      <button onclick="addShop()">+</button>
+    </div>
+    <div id="shopList" style="margin-top:10px;"></div>
+  </div>
+
+  <!-- Rezepte -->
+  <div id="view-rec" class="card hidden">
+    <div class="row" style="margin-bottom:8px;">
+      <input id="recTitle" placeholder="Rezeptname..." style="flex:1;">
+    </div>
+    <textarea id="recNote" rows="2" placeholder="Zutaten / Notizen..." style="width:100%; margin-bottom:8px;"></textarea>
+    <button onclick="addRec()">Rezept speichern</button>
+    <div id="recList" style="margin-top:12px;"></div>
+  </div>
+</div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+  import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyAgVu-Qt05KQykndWfAWDi75DWnvBOmzyU",
+    authDomain: "familien-planer-5cb44.firebaseapp.com",
+    projectId: "familien-planer-5cb44",
+    storageBucket: "familien-planer-5cb44.firebasestorage.app",
+    messagingSenderId: "621709986557",
+    appId: "1:621709986557:web:d15eaddb5cb9f141930894",
+    measurementId: "G-MRWEQHK8WR"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const db = getFirestore(app);
+
+  const days = ["Mo","Di","Mi","Do","Fr","Sa","So"];
+  let state = JSON.parse(localStorage.getItem("planer_state") || '{"plan":{},"shop":[],"rec":[]}');
+  let currentUser = null;
+  let householdId = localStorage.getItem("planer_hh") || "renz-familie";
+  let unsub = null;
+
+  document.getElementById("hhInput").value = householdId;
+
+  function save() {
+    localStorage.setItem("planer_state", JSON.stringify(state));
     render();
-  </script>
+    if (currentUser && householdId) {
+      setDoc(doc(db, "households", householdId), state).catch(err => console.error("Sync-Fehler:", err));
+    }
+  }
+
+  function startSync() {
+    if (unsub) unsub();
+    if (!currentUser || !householdId) return;
+    unsub = onSnapshot(doc(db, "households", householdId), (snap) => {
+      if (snap.exists()) {
+        state = snap.data();
+        if (!state.plan) state.plan = {};
+        if (!state.shop) state.shop = [];
+        if (!state.rec) state.rec = [];
+        localStorage.setItem("planer_state", JSON.stringify(state));
+        render();
+      } else {
+        setDoc(doc(db, "households", householdId), state);
+      }
+    });
+  }
+
+  onAuthStateChanged(auth, (user) => {
+    currentUser = user;
+    const outView = document.getElementById("loggedOutView");
+    const inView = document.getElementById("loggedInView");
+    const status = document.getElementById("syncStatus");
+    if (user) {
+      outView.classList.add("hidden");
+      inView.classList.remove("hidden");
+      document.getElementById("userInfo").textContent = `${user.email} • Haushalt: ${householdId}`;
+      status.textContent = `Verbunden mit Haushalt: ${householdId}`;
+      startSync();
+    } else {
+      outView.classList.remove("hidden");
+      inView.classList.add("hidden");
+      status.textContent = "Offline (nur lokal gespeichert)";
+      if (unsub) { unsub(); unsub = null; }
+    }
+  });
+
+  window.toggleAuthBox = () => document.getElementById("authBox").classList.toggle("hidden");
+
+  window.loginUser = async () => {
+    const email = document.getElementById("emailInput").value.trim();
+    const pw = document.getElementById("pwInput").value;
+    householdId = document.getElementById("hhInput").value.trim() || "renz-familie";
+    localStorage.setItem("planer_hh", householdId);
+    try {
+      await signInWithEmailAndPassword(auth, email, pw);
+      document.getElementById("authMsg").textContent = "";
+    } catch (e) {
+      document.getElementById("authMsg").textContent = "Fehler: " + e.message;
+    }
+  };
+
+  window.registerUser = async () => {
+    const email = document.getElementById("emailInput").value.trim();
+    const pw = document.getElementById("pwInput").value;
+    householdId = document.getElementById("hhInput").value.trim() || "renz-familie";
+    localStorage.setItem("planer_hh", householdId);
+    try {
+      await createUserWithEmailAndPassword(auth, email, pw);
+      document.getElementById("authMsg").textContent = "";
+    } catch (e) {
+      document.getElementById("authMsg").textContent = "Fehler: " + e.message;
+    }
+  };
+
+  window.logoutUser = () => signOut(auth);
+
+  window.showTab = (t) => {
+    ["plan","shop","rec"].forEach(k => {
+      document.getElementById("view-" + k).classList.toggle("hidden", k !== t);
+      document.getElementById("tab-" + k).className = (k === t) ? "" : "secondary";
+    });
+  };
+
+  window.addPlan = (d) => {
+    const inp = document.getElementById("in-" + d);
+    const v = inp.value.trim();
+    if (!v) return;
+    if (!state.plan[d]) state.plan[d] = [];
+    state.plan[d].push(v);
+    inp.value = "";
+    save();
+  };
+  window.delPlan = (d, i) => { state.plan[d].splice(i, 1); save(); };
+
+  window.addShop = () => {
+    const inp = document.getElementById("shopInput");
+    const v = inp.value.trim();
+    if (!v) return;
+    state.shop.push({ text: v, done: false });
+    inp.value = "";
+    save();
+  };
+  window.toggleShop = (i) => { state.shop[i].done = !state.shop[i].done; save(); };
+  window.delShop = (i) => { state.shop.splice(i, 1); save(); };
+
+  window.addRec = () => {
+    const t = document.getElementById("recTitle").value.trim();
+    const n = document.getElementById("recNote").value.trim();
+    if (!t) return;
+    state.rec.push({ title: t, note: n });
+    document.getElementById("recTitle").value = "";
+    document.getElementById("recNote").value = "";
+    save();
+  };
+  window.delRec = (i) => { state.rec.splice(i, 1); save(); };
+
+  function render() {
+    document.getElementById("view-plan").innerHTML = days.map(d => `
+      <div class="card" style="margin:0;">
+        <h3>${d}</h3>
+        <div class="row">
+          <input id="in-${d}" placeholder="Eintrag..." style="flex:1; min-width:0;" onkeydown="if(event.key==='Enter')addPlan('${d}')">
+          <button onclick="addPlan('${d}')">+</button>
+        </div>
+        ${(state.plan[d] || []).map((x, i) => `
+          <div class="item"><span>${x}</span><button class="danger" onclick="delPlan('${d}',${i})">✕</button></div>
+        `).join("")}
+      </div>
+    `).join("");
+
+    document.getElementById("shopList").innerHTML = (state.shop || []).map((x, i) => `
+      <div class="item">
+        <span style="cursor:pointer; flex:1;" class="${x.done ? 'done' : ''}" onclick="toggleShop(${i})">${x.done ? '☑' : '☐'} ${x.text}</span>
+        <button class="danger" onclick="delShop(${i})">✕</button>
+      </div>
+    `).join("");
+
+    document.getElementById("recList").innerHTML = (state.rec || []).map((x, i) => `
+      <div class="item" style="align-items:flex-start;">
+        <div><b>${x.title}</b><div class="muted">${x.note}</div></div>
+        <button class="danger" onclick="delRec(${i})">✕</button>
+      </div>
+    `).join("");
+  }
+
+  render();
+</script>
 </body>
 </html>
