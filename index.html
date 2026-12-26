@@ -315,15 +315,31 @@
     function getRecipeIngredientsByTitle(title) {
         const list = (Array.isArray(state.rec) && state.rec.length ? state.rec : (window.RECIPES || []));
         const found = list.find(r => String(r.title || "").trim().toLowerCase() === String(title || "").trim().toLowerCase());
-        if (!found || !Array.isArray(found.ingredients)) return [];
-        return found.ingredients.map(item => {
-          if (typeof item === "string") {
-            return { name: item.trim(), amount: null, unit: "" };
-          }
+        if (!found) return [];
+
+        if (Array.isArray(found.ingredients) && found.ingredients.length) {
+          return found.ingredients.map(item => {
+            if (typeof item === "string") {
+              return { name: item.trim(), amount: null, unit: "" };
+            }
+            return {
+              name: String(item.name || "").trim(),
+              amount: typeof item.amount === "number" ? item.amount : (Number(String(item.amount || "").replace(",", ".")) || null),
+              unit: String(item.unit || "").trim()
+            };
+          }).filter(x => x.name);
+        }
+
+        const noteText = String(found.note || "");
+        const lines = noteText.split(/\r?\n/).map(l => l.trim()).filter(l => l.startsWith("- "));
+        return lines.map(line => {
+          const clean = line.replace(/^-+\s*/, "").trim();
+          const m = clean.match(/^(\d+(?:[.,]\d+)?)\s*([a-zA-ZäöüÄÖÜß]+)?\s+(.+)$/);
+          if (!m) return { name: clean, amount: null, unit: "" };
           return {
-            name: String(item.name || "").trim(),
-            amount: typeof item.amount === "number" ? item.amount : (Number(String(item.amount || "").replace(",", ".")) || null),
-            unit: String(item.unit || "").trim()
+            amount: Number(m[1].replace(",", ".")),
+            unit: (m[2] || "").trim(),
+            name: m[3].trim()
           };
         }).filter(x => x.name);
       }
