@@ -334,20 +334,3 @@ const RECIPES = [
     ingredients:[{name:"Skyr",amount:150,unit:"g"},{name:"Beeren",amount:100,unit:"g"},{name:"Dunkle Schokolade",amount:10,unit:"g"}],
     steps:"Skyr & Beeren mischen, Kleckse auf Backpapier setzen, Schokolade raspeln und 2–3 Std. einfrieren." }
 ];
-```[cite: 1, 3, 4, 5, 6]
-
-### Kurzer Start am PC
-<Steps>
-  <Step subtitle="Editor wie Notepad++ oder VS Code" title="Dateien lokal speichern">
-    Lege einen Ordner an und speichere beide Codes exakt als `index.html` und `recipes.js`.
-    *Verification:* Im Ordner sind beide Dateien mit den Endungen `.html` und `.js` sichtbar (nicht `.txt`).
-  </Step>
-  <Step subtitle="Browser-Vorschau vor dem Upload" title="Lokal testen">
-    Doppelklicke auf `index.html`, damit sie sich im Browser öffnet.
-    *Verification:* Oben steht die Rezeptanzahl und unter „Rezepte“ lassen sich Karten filtern.
-  </Step>
-  <Step subtitle="GitHub Pages" title="Hochladen und veröffentlichen">
-    Lade beide Dateien ins Root-Verzeichnis deines Public-Repositories auf GitHub hoch und aktiviere unter **Settings → Pages** den Branch `main` (`/root`).
-    *Verification:* Nach wenigen Minuten lädt die Seite unter deiner `github.io`-URL.
-  </Step>
-</Steps>
