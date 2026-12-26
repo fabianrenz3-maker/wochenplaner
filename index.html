@@ -305,12 +305,13 @@
       }
     });
 
-    window.showTab = (tab) => {
-      for (const t of ["plan", "shop", "rec"]) {
-        document.getElementById("view-" + t).classList.toggle("hidden", t !== tab);
-        document.getElementById("tab-" + t).className = t === tab ? "" : "secondary";
-      }
-    };
+ window.showTab = (tab) => {
+    for (const t of ["plan", "shop", "rec"]) {
+      document.getElementById("view-" + t).classList.toggle("hidden", t !== tab);
+      document.getElementById("tab-" + t).className = t === tab ? "" : "secondary";
+    }
+    window.scrollTo({ top: 0, behavior: "instant" });
+  };
 window.closeRecipe = () => {
         const m = document.getElementById("recipeModal");
         if (m) m.remove();
