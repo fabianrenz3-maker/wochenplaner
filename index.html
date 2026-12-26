@@ -368,23 +368,7 @@
       render();
     };
 
-    window.importLegacyRecipes = async () => {
-      const mod = await import("./recipes.js").catch(() => ({}));
-      const rawList =
-        mod.RECIPES ||
-        mod.recipes ||
-        mod.RECIPES_DATA ||
-        mod.default ||
-        window.RECIPES ||
-        window.recipes ||
-        globalThis.RECIPES ||
-        globalThis.recipes ||
-        [];
-
-      if (!Array.isArray(rawList) || rawList.length === 0) {
-        alert("Keine Rezepte in recipes.js gefunden. Schick mir kurz die erste Zeile aus recipes.js.");
-        return;
-      }
+ 
 
      
 
