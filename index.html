@@ -386,33 +386,61 @@
         return;
       }
 
-      state.rec = Array.isArray(state.rec) ? state.rec : [];
-      const seen = new Set(state.rec.map((r) => (r.title || r.name || "").toLowerCase().trim()));
-      let added = 0;
+     
 
-      for (const r of rawList) {
-        const title = (r.title || r.name || "").trim();
-        if (!title || seen.has(title.toLowerCase())) continue;
-
-        const parts = [];
-        if (r.category || r.kategorie) parts.push("Kategorie: " + (r.category || r.kategorie));
-        if (r.kcal) parts.push(r.kcal + " kcal");
-        if (Array.isArray(r.ingredients) && r.ingredients.length) {
-          parts.push("Zutaten:\n- " + r.ingredients.join("\n- "));
-        }
-        if (r.steps || r.note || r.zubereitung) {
-          parts.push("Zubereitung:\n" + (r.steps || r.note || r.zubereitung));
-        }
-
-        state.rec.push({ title, note: parts.join("\n\n") });
-        seen.add(title.toLowerCase());
-        added++;
-      }
-
-      save();
-      render();
-      alert(added + " Rezepte übernommen.");
-    };
+       window.importLegacyRecipes = async () => {
+  try {
+    if (!Array.isArray(window.RECIPES)) {
+      await new Promise((resolve, reject) => {
+        const s = document.createElement("script");
+        s.src = "./recipes.js?cb=" + Date.now();
+        s.onload = () => resolve();
+        s.onerror = () => reject(new Error("recipes.js konnte nicht geladen werden."));
+        document.head.appendChild(s);
+      });
+    }
+    const rawList = (typeof RECIPES !== "undefined" && RECIPES) || window.RECIPES;
+    if (!Array.isArray(rawList) || rawList.length === 0) {
+      throw new Error("RECIPES ist leer oder kein Array.");
+    }
+    state.rec = Array.isArray(state.rec) ? state.rec : [];
+    const seen = new Set(state.rec.map((r) => (r.title || "").toLowerCase().trim()));
+    let added = 0;
+    for (const r of rawList) {
+      const title = (r.title || "").trim();
+      if (!title || seen.has(title.toLowerCase())) continue;
+      const macros = String(r.macros || "").trim();
+      const kcalM = macros.match(/(\d+(?:[.,]\d+)?)\s*kcal/i);
+      const protM = macros.match(/(\d+(?:[.,]\d+)?)\s*g?\s*(?:E|Eiwei[ßs]|Protein)/i);
+      const ing = Array.isArray(r.ingredients)
+        ? r.ingredients.map((i) => typeof i === "string" ? i : `${i.amount || ""} ${i.unit || ""} ${i.name || ""}`.trim()).filter(Boolean)
+        : [];
+      const parts = [];
+      if (r.category) parts.push("Kategorie: " + r.category);
+      if (ing.length) parts.push("Zutaten:\n- " + ing.join("\n- "));
+      if (r.steps || r.note || r.zubereitung) parts.push("Zubereitung:\n" + (r.steps || r.note || r.zubereitung));
+      state.rec.push({
+        title,
+        time: String(r.time || "").trim(),
+        macros,
+        kcal: r.kcal ?? (kcalM ? Number(kcalM[1].replace(",", ".")) : null),
+        protein: r.protein ?? (protM ? Number(protM[1].replace(",", ".")) : null),
+        note: parts.join("\n\n")
+      });
+      seen.add(title.toLowerCase());
+      added++;
+    }
+    document.getElementById("reclist").innerHTML = (state.rec || []).map((x, i) => {
+  const meta = [
+    x.time ? `Zeit: ${escapeHtml(x.time)}` : "",
+    x.kcal != null ? `${escapeHtml(x.kcal)} kcal` : "",
+    x.protein != null ? `${escapeHtml(x.protein)} g Eiweiß` : "",
+    x.macros ? `Makros: ${escapeHtml(x.macros)}` : ""
+  ].filter(Boolean).join(" · ");
+  return `<div class="item" style="align-items:flex-start;"><div style="flex:1; white-space:pre-line;"><b>${escapeHtml(x.title)}</b>${meta ? `<div class="muted" style="margin:3px 0 6px 0;">${meta}</div>` : ""}<div class="muted">${escapeHtml(x.note)}</div></div><button class="danger" onclick="delRec(${i})">X</button></div>`;
+}).join("");
+  }
+};
 
     function escapeHtml(s) {
       return String(s || "")
