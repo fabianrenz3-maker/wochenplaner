@@ -139,11 +139,12 @@
     </div>
 
     <div id="view-rec" class="card hidden">
-      <div class="row" style="margin-bottom:8px;">
-        <input id="recTitle" placeholder="Rezeptname..." style="flex:1; min-width:200px;" />
-        <button onclick="addRec()">Rezept speichern</button>
-        <button class="secondary" onclick="importLegacyRecipes()">109 Rezepte aus recipes.js laden</button>
-      </div>
+    <div class="row" style="margin-bottom:8px;">
+  <input id="recTitle" placeholder="Rezeptname..." style="flex:1; min-width:200px;" />
+  <input id="recServings" type="number" min="1" max="20" value="1" title="Basis-Portionen des Rezepts" style="width:74px;" />
+  <button onclick="addRec()">Rezept speichern</button>
+  <button class="secondary" onclick="importLegacyRecipes()">100 Rezepte aus recipes.js laden</button>
+</div>
       <textarea id="recNote" rows="3" placeholder="Zutaten / Notizen..." style="width:100%; margin-bottom:8px;"></textarea>
       <div id="reclist" style="margin-top:12px;"></div>
     </div>
@@ -363,26 +364,29 @@ window.closeDayModal = () => {
         document.body.appendChild(modal);
       };
 
-      window.addQuickToDay = (day, title) => {
-        const srv = document.getElementById("srv-" + day);
-        const people = Math.max(1, Number(srv && srv.value ? srv.value : 4) || 4);
-        state.plan[day] = state.plan[day] || [];
-        state.plan[day].push(`${title} (${people} Pers.)`);
-        const baseIngredients = getRecipeIngredientsByTitle(title);
-        addIngredientsToShop(baseIngredients, people);
-        save();
-        render();
-        window.closeDayModal();
-      };
+     window.addQuickToDay = (day, title) => {
+  const srv = document.getElementById("srv-" + day);
+  const people = Math.max(1, Number(srv && srv.value ? srv.value : 4) || 4);
+  state.plan[day] = state.plan[day] || [];
+  state.plan[day].push(`${title} (${people} Pers.)`);
+  const baseServings = getRecipeBaseServings(title);
+  const factor = people / baseServings;
+  const baseIngredients = getRecipeIngredientsByTitle(title);
+  addIngredientsToShop(baseIngredients, factor);
+  save();
+  render();
+  window.closeDayModal();
+};
       window.openRecipe = (rawTitle) => {
         const cleanTitle = String(rawTitle || "").replace(/\s*\(\d+\s*Pers\.\)\s*$/i, "").trim();
         const match = String(rawTitle || "").match(/\((\d+)\s*Pers\.\)\s*$/i);
-        const factor = match ? Math.max(1, Number(match[1]) || 1) : 1;
-
+       
         const list = (Array.isArray(state.rec) && state.rec.length ? state.rec : (window.RECIPES || []));
         const rec = list.find(r => String(r.title || "").trim().toLowerCase() === cleanTitle.toLowerCase());
         if (!rec) return;
-
+const plannedServings = match ? Math.max(1, Number(match[1]) || 1) : 1;
+const baseServings = Math.max(1, Number(rec.baseServings || 1) || 1);
+const factor = plannedServings / baseServings;
         window.closeRecipe();
 
         const ings = getRecipeIngredientsByTitle(rec.title);
@@ -443,7 +447,12 @@ window.closeDayModal = () => {
           };
         }).filter(x => x.name);
       }
-
+function getRecipeBaseServings(title) {
+  const clean = String(title || "").trim().toLowerCase();
+  const list = Array.isArray(state.rec) ? state.rec : [];
+  const found = list.find(r => String(r.title || "").trim().toLowerCase() === clean);
+  return Math.max(1, Number(found && found.baseServings ? found.baseServings : 1) || 1);
+}
       function addIngredientsToShop(ingredients, factor) {
         state.shop = Array.isArray(state.shop) ? state.shop : [];
         for (const ing of ingredients) {
@@ -482,10 +491,12 @@ window.addPlan = (day) => {
         state.plan[day] = state.plan[day] || [];
         state.plan[day].push(entryText);
 
-        if (chosenRecipe) {
-          const baseIngredients = getRecipeIngredientsByTitle(chosenRecipe);
-          addIngredientsToShop(baseIngredients, people);
-        }
+       if (chosenRecipe) {
+  const baseServings = getRecipeBaseServings(chosenRecipe);
+  const factor = people / baseServings;
+  const baseIngredients = getRecipeIngredientsByTitle(chosenRecipe);
+  addIngredientsToShop(baseIngredients, factor);
+}
 
         if (sel) sel.value = "";
         if (inp) inp.value = "";
@@ -520,16 +531,19 @@ window.addPlan = (day) => {
       render();
     };
 
-    window.addRec = () => {
-      const t = document.getElementById("recTitle").value.trim();
-      const n = document.getElementById("recNote").value.trim();
-      if (!t) return;
-      state.rec.push({ title: t, note: n });
-      document.getElementById("recTitle").value = "";
-      document.getElementById("recNote").value = "";
-      save();
-      render();
-    };
+   window.addRec = () => {
+  const t = document.getElementById("recTitle").value.trim();
+  const n = document.getElementById("recNote").value.trim();
+  const srvEl = document.getElementById("recServings");
+  const baseServings = Math.max(1, Number(srvEl && srvEl.value ? srvEl.value : 1) || 1);
+  if (!t) return;
+  state.rec.push({ title: t, note: n, baseServings });
+  document.getElementById("recTitle").value = "";
+  document.getElementById("recNote").value = "";
+  if (srvEl) srvEl.value = "1";
+  save();
+  render();
+};
 
     window.delRec = (i) => {
       state.rec.splice(i, 1);
@@ -644,12 +658,15 @@ function render() {
         </div>
       `).join("");
 
-      document.getElementById("reclist").innerHTML = (state.rec || []).map((x, i) => `
-        <div class="item" style="align-items:flex-start;">
-          <div style="flex:1; white-space:pre-line;"><b>${escapeHtml(x.title)}</b><div class="muted">${escapeHtml(x.note)}</div></div>
-          <button class="danger" onclick="delRec(${i})">X</button>
-        </div>
-      `).join("");
+     document.getElementById("reclist").innerHTML = (state.rec || []).map((x, i) => {
+  const baseSrv = Math.max(1, Number(x.baseServings || 1) || 1);
+  return `
+    <div class="item" style="align-items:flex-start;">
+      <div style="flex:1; white-space:pre-line;"><b>${escapeHtml(x.title)}</b> <span class="muted">(${baseSrv} Pers.)</span><div class="muted">${escapeHtml(x.note)}</div></div>
+      <button class="danger" onclick="delRec(${i})">X</button>
+    </div>
+  `;
+}).join("");
     }
 
     render();
