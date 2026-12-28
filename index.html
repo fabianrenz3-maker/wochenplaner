@@ -655,19 +655,18 @@ function render() {
               .replaceAll("&", "&amp;")
               .replaceAll('"', "&quot;")
               .replaceAll("'", "&#39;");
-            return `
+`           return `
               <div class="item">
-                  class="${isRecipe ? "recipe-link" : ""}"
-                  style="flex:1;${isRecipe ? "cursor:pointer;text-decoration:underline;" : ""}"
-                  ${isRecipe ? `data-recipe="${safeAttr}" onclick="openRecipe(this.dataset.recipe)"` : ""}
+                <span class="${isRecipe ? "recipe-link" : ""}"
+                style="flex:1;${isRecipe ? "cursor:pointer;text-decoration:underline;" : ""}"
+                ${isRecipe ? `data-recipe="${safeAttr}" onclick="openRecipe(this.dataset.recipe)"` : ""}
                 >${escapeHtml(x)}</span>
                 <button class="danger" onclick="delPlan('${d}',${i})">X</button>
               </div>
-            ``
+            `;
           }).join("")
         </div>
-      `).join("")
-    ``
+        `;
 
   document.getElementById("shoplist").innerHTML = (state.shop || []).map((x, i) => `
     <div class="item">
