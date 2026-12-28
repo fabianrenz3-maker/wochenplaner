@@ -139,9 +139,15 @@
     </div>
 
     <div id="view-rec" class="card hidden">
-    <div class="row" style="margin-bottom:8px;">
+   <div class="row" style="margin-bottom:8px;">
   <input id="recTitle" placeholder="Rezeptname..." style="flex:1; min-width:200px;" />
   <input id="recServings" type="number" min="1" max="20" value="1" title="Basis-Portionen des Rezepts" style="width:74px;" />
+  <select id="recCat" title="Kategorie">
+    <option value="Frühstück">Frühstück</option>
+    <option value="Mittag" selected>Mittag</option>
+    <option value="Abend">Abend</option>
+    <option value="Snacks">Snacks</option>
+  </select>
   <button onclick="addRec()">Rezept speichern</button>
   <button class="secondary" onclick="importLegacyRecipes()">100 Rezepte aus recipes.js laden</button>
 </div>
@@ -537,7 +543,9 @@ window.addPlan = (day) => {
   const srvEl = document.getElementById("recServings");
   const baseServings = Math.max(1, Number(srvEl && srvEl.value ? srvEl.value : 1) || 1);
   if (!t) return;
-  state.rec.push({ title: t, note: n, baseServings });
+     const catEl = document.getElementById("recCat");
+  const category = catEl ? catEl.value : "Mittag";
+ state.rec.push({ title: t, note: n, baseServings, category });
   document.getElementById("recTitle").value = "";
   document.getElementById("recNote").value = "";
   if (srvEl) srvEl.value = "1";
