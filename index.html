@@ -673,9 +673,7 @@ document.getElementById("view-plan").innerHTML =
       `</div>`
     );
   }).join("");
-    </div>
-  `).join("")}
-`;
+   
   document.getElementById("shoplist").innerHTML = (state.shop || []).map((x, i) => `
     <div class="item">
       <span style="cursor:pointer; flex:1;" class="${x.done ? "done" : ""}" onclick="toggleShop(${i})">${x.done ? "[x] " : "[ ] "}${escapeHtml(x.text)}</span>
