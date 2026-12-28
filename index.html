@@ -653,10 +653,11 @@ function render() {
           const isRecipe = recTitles.has(plain);
           return `
             <div class="item">
-              <span
-                style="${isRecipe ? "cursor:pointer;text-decoration:underline;flex:1;" : "flex:1;"}"
-                ${isRecipe ? `onclick="openRecipe('${escapeHtml(x).replaceAll('"', "&quot;").replaceAll("'", "&#39;")}')"` : ""}
-              >${escapeHtml(x)}</span>
+               <span
+  class="${isRecipe ? "recipe-link" : ""}"
+  style="flex:1;${isRecipe ? "cursor:pointer;text-decoration:underline;" : ""}"
+  ${isRecipe ? `onclick="openRecipe('${escapeHtml(x).replaceAll('"', "&quot;").replaceAll("'", "&#39;")}')"` : ""}
+>${escapeHtml(x)}</span>
               <button class="danger" onclick="delPlan('${d}',${i})">X</button>
             </div>
         `;
