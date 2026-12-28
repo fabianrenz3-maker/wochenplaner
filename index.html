@@ -648,23 +648,26 @@ function render() {
         <div class="row">
           <input id="in-${d}" placeholder="Oder Freitext..." style="flex:1; min-width:0;" onkeydown="if(event.key==='Enter')addPlan('${d}')" />
         </div>
-        ${(state.plan[d] || []).map((x, i) => {
-          const plain = String(x || "").replace(/\s*\(\d+\s*Pers\.\)\s*$/i, "").trim().toLowerCase();
-          const isRecipe = recTitles.has(plain);
-          return `
-            <div class="item">
-               <span
-  class="${isRecipe ? "recipe-link" : ""}"
-  style="flex:1;${isRecipe ? "cursor:pointer;text-decoration:underline;" : ""}"
-  ${isRecipe ? `onclick="openRecipe('${escapeHtml(x).replaceAll('"', "&quot;").replaceAll("'", "&#39;")}')"` : ""}
->${escapeHtml(x)}</span>
-              <button class="danger" onclick="delPlan('${d}',${i})">X</button>
-            </div>
-        `;
-    }).join("")
-  </div>
-  `).join("")
-`;
+       ${(state.plan[d] || []).map((x, i) => {
+            const plain = String(x || "").replace(/\s*\(\d+\s*Pers\.\)\s*$/i, "").trim().toLowerCase();
+            const isRecipe = recTitles.has(plain);
+            const safeAttr = escapeHtml(x)
+              .replaceAll("&", "&amp;")
+              .replaceAll('"', "&quot;")
+              .replaceAll("'", "&#39;");
+            return `
+              <div class="item">
+                  class="${isRecipe ? "recipe-link" : ""}"
+                  style="flex:1;${isRecipe ? "cursor:pointer;text-decoration:underline;" : ""}"
+                  ${isRecipe ? `data-recipe="${safeAttr}" onclick="openRecipe(this.dataset.recipe)"` : ""}
+                >${escapeHtml(x)}</span>
+                <button class="danger" onclick="delPlan('${d}',${i})">X</button>
+              </div>
+            ``
+          }).join("")
+        </div>
+      `).join("")
+    ``
 
   document.getElementById("shoplist").innerHTML = (state.shop || []).map((x, i) => `
     <div class="item">
