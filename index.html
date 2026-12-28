@@ -331,15 +331,19 @@ window.closeDayModal = () => {
       window.openDayModal = (day, activeCat = "Frühstück") => {
         window.closeDayModal();
 
-       const cats = ["Frühstück", "Mittag", "Abend", "Snacks"];
+      const cats = ["Alle", "Frühstück", "Mittag", "Abend", "Snacks"];
     const list = (Array.isArray(state.rec) && state.rec.length ? state.rec : (window.RECIPES || []));
 
-    const target = activeCat.toLowerCase();
-    const filtered = list.filter(r => {
-      const cat = String(r.category || r.cat || "").toLowerCase();
-      const note = String(r.note || "").toLowerCase();
-      if (!cat) return target === "mittag";
-      return cat === target || cat.includes(target) || note.includes("kategorie: " + target);
+    const target = String(activeCat || "Alle").toLowerCase();
+    const filtered = target === "alle"
+      ? list
+      : list.filter(r => {
+          const cat = String(r.category || r.cat || "").toLowerCase();
+          const note = String(r.note || "").toLowerCase();
+          if (!cat) return target === "mittag" || target === "abend";
+          if (target === "abend") return cat.includes("abend") || note.includes("abendessen");
+          return cat === target || cat.includes(target) || note.includes("kategorie: " + target);
+        });
     });
 
         const modal = document.createElement("div");
@@ -441,19 +445,21 @@ const factor = plannedServings / baseServings;
           }).filter(x => x.name);
         }
 
-        const noteText = String(found.note || "");
-        const lines = noteText.split(/\r?\n/).map(l => l.trim()).filter(l => l.startsWith("- "));
-        return lines.map(line => {
-          const clean = line.replace(/^-+\s*/, "").trim();
-          const m = clean.match(/^(\d+(?:[.,]\d+)?)\s*([a-zA-ZäöüÄÖÜß]+)?\s+(.+)$/);
-          if (!m) return { name: clean, amount: null, unit: "" };
-          return {
-            amount: Number(m[1].replace(",", ".")),
-            unit: (m[2] || "").trim(),
-            name: m[3].trim()
-          };
-        }).filter(x => x.name);
-      }
+       const noteText = String(found.note || "");
+    const lines = noteText
+      .split(/\r?\n/)
+      .map(l => l.replace(/^(?:[-*•]+|\d+[.)])\s*/, "").trim())
+      .filter(l => l && !/^kategorie\s*:/i.test(l) && !/^(zubereitung|hinweis|schritte)\s*:?$/i.test(l));
+    return lines.map(line => {
+      const clean = line.replace(/^•\s*/, "").trim();
+      const m = clean.match(/^(\d+(?:[.,]\d+)?)\s*([a-zA-ZäöüÄÖÜß]+)?\s+(.*)$/);
+      if (!m) return { name: clean, amount: null, unit: "" };
+      return {
+        amount: Number(m[1].replace(",", ".")),
+        unit: (m[2] || "").trim(),
+        name: m[3].trim()
+      };
+    }).filter(x => x.name);
 function getRecipeBaseServings(title) {
   const clean = String(title || "").trim().toLowerCase();
   const list = Array.isArray(state.rec) ? state.rec : [];
