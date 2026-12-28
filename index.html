@@ -635,39 +635,47 @@ function render() {
     .map(r => `<option value="${escapeHtml(r.title)}"></option>`)
     .join("");
 
-  document.getElementById("view-plan").innerHTML = `
-    <datalist id="recipe-datalist">${recipeOptions}</datalist>
-    ${days.map(d => `
-      <div class="card" style="margin:0;">
-        <h3 style="margin:0 0 8px 0;cursor:pointer;text-decoration:underline;" onclick="openDayModal('${d}')" title="Nach Kategorie filtern">${d}</h3>
-        <div class="row" style="margin-bottom:6px;">
-          <input id="rec-${d}" list="recipe-datalist" placeholder="Rezept suchen..." style="flex:1; min-width:0;" />
-          <input id="srv-${d}" type="number" min="1" max="20" value="4" title="Anzahl Personen" style="width:64px;" />
-          <button onclick="addPlan('${d}')">+</button>
-        </div>
-        <div class="row">
-          <input id="in-${d}" placeholder="Oder Freitext..." style="flex:1; min-width:0;" onkeydown="if(event.key==='Enter')addPlan('${d}')" />
-        </div>
-       ${(state.plan[d] || []).map((x, i) => {
-            const plain = String(x || "").replace(/\s*\(\d+\s*Pers\.\)\s*$/i, "").trim().toLowerCase();
-            const isRecipe = recTitles.has(plain);
-            const safeAttr = escapeHtml(x)
-              .replaceAll("&", "&amp;")
-              .replaceAll('"', "&quot;")
-              .replaceAll("'", "&#39;");
-`           return `
-              <div class="item">
-                <span class="${isRecipe ? "recipe-link" : ""}"
-                style="flex:1;${isRecipe ? "cursor:pointer;text-decoration:underline;" : ""}"
-                ${isRecipe ? `data-recipe="${safeAttr}" onclick="openRecipe(this.dataset.recipe)"` : ""}
-                >${escapeHtml(x)}</span>
-                <button class="danger" onclick="delPlan('${d}',${i})">X</button>
-              </div>
-            `;
-          }).join("")
-        </div>
-        `;
+document.getElementById("view-plan").innerHTML =
+  `<datalist id="recipe-datalist">${recipeOptions}</datalist>` +
+  days.map(d => {
+    const itemsHtml = (state.plan[d] || []).map((x, i) => {
+      const plain = String(x || "").replace(/\s*\(\d+\s*Pers\.\)\s*$/i, "").trim().toLowerCase();
+      const isRecipe = recTitles.has(plain);
+      const safeAttr = escapeHtml(x)
+        .replaceAll("&", "&amp;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#39;");
 
+      const cls = isRecipe ? "recipe-link" : "";
+      const style = `flex:1;${isRecipe ? "cursor:pointer;text-decoration:underline;" : ""}`;
+      const dataAttr = isRecipe ? ` data-recipe="${safeAttr}" onclick="openRecipe(this.dataset.recipe)"` : "";
+
+      return (
+        `<div class="item">` +
+          `<span class="${cls}" style="${style}"${dataAttr}>${escapeHtml(x)}</span>` +
+          `<button class="danger" onclick="delPlan('${d}',${i})">X</button>` +
+        `</div>`
+      );
+    }).join("");
+
+    return (
+      `<div class="card" style="margin:0;">` +
+        `<h3 style="margin:0 0 8px 0;cursor:pointer;text-decoration:underline;" onclick="openDayModal('${d}')" title="Nach Kategorie filtern">${d}</h3>` +
+        `<div class="row" style="margin-bottom:6px;">` +
+          `<input id="rec-${d}" list="recipe-datalist" placeholder="Rezept suchen..." style="flex:1; min-width:0;" />` +
+          `<input id="srv-${d}" type="number" min="1" max="20" value="4" title="Anzahl Personen" style="width:64px;" />` +
+          `<button onclick="addPlan('${d}')">+</button>` +
+        `</div>` +
+        `<div class="row">` +
+          `<input id="in-${d}" placeholder="Oder Freitext..." style="flex:1; min-width:0;" onkeydown="if(event.key==='Enter')addPlan('${d}')" />` +
+        `</div>` +
+        itemsHtml +
+      `</div>`
+    );
+  }).join("");
+    </div>
+  `).join("")}
+`;
   document.getElementById("shoplist").innerHTML = (state.shop || []).map((x, i) => `
     <div class="item">
       <span style="cursor:pointer; flex:1;" class="${x.done ? "done" : ""}" onclick="toggleShop(${i})">${x.done ? "[x] " : "[ ] "}${escapeHtml(x.text)}</span>
